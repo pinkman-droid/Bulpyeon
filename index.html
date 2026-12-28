@@ -179,7 +179,7 @@ footer a{color:var(--mut)}
 </footer>
 
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
+<script src="vendor/supabase-2.119.0.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -191,8 +191,9 @@ const REPLY=['검토 후 언젠가 누군가가 처리할 예정입니다','담�
 const ERR={rate_limited:'잠깐만요, 너무 빨리 누르고 계세요. 조금 쉬었다가 다시 와주세요.',no_links:'링크는 붙일 수 없어요. 글로만 적어주세요.',no_phone:'전화번호는 지워주세요. 개인정보 보호를 위해서예요.',no_email:'이메일 주소는 지워주세요. 개인정보 보호를 위해서예요.',banned:'쓸 수 없는 표현이 들어 있어요. 조금만 순화해 주세요.',too_short:'불편한 점을 두 글자 이상 적어주세요.',bad_input:'입력값을 다시 확인해 주세요.',not_found:'이미 숨겨졌거나 지워진 글이에요.'};
 const errMsg=e=>{const m=String(e&&e.message||'');for(const k in ERR)if(m.includes(k))return ERR[k];return '창구가 잠시 혼잡해요. 조금 뒤 다시 시도해 주세요.'};
 const cfg=window.SITE_CONFIG||{};
-const demo=!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY||!window.supabase;
-const sb=demo?null:window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{persistSession:false}});
+const demo=!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY;
+const broken=!demo&&!window.supabase; // 부품을 못 불러오면 저장되는 척하지 않고 접수를 막는다
+const sb=demo||broken?null:window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{persistSession:false}});
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let device=store.get('bp-device','');
 if(!/^[A-Za-z0-9-]{8,64}$/.test(device)){device=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12));store.set('bp-device',device)}
@@ -257,6 +258,7 @@ function renderAll(){renderStats();renderBoard();renderExhibit()}
 
 async function load(){
   if(demo){$('#note').textContent='미리보기 모드라 이 화면에만 쌓여요.';renderAll();return}
+  if(broken){$('#note').textContent='접수함을 불러오지 못했어요. 새로고침해 주세요.';$('#msg').textContent='지금은 접수할 수 없어요. 새로고침한 뒤 다시 시도해 주세요.';$('#go').disabled=true;renderAll();return}
   const timer=setTimeout(()=>{$('#note').textContent='접수함 연결이 늦어지고 있어요. 잠시만 기다려 주세요.'},10000);
   const {data,error,count}=await sb.from('complaints').select('id,created_at,cat,what,place,wish,nick,level,votes,exhibited,exhibit_theme,curator_note,exhibited_at',{count:'exact'}).order('id',{ascending:false}).limit(500);
   clearTimeout(timer);
@@ -267,7 +269,7 @@ async function load(){
 }
 
 $('#f').addEventListener('submit',async e=>{
-  e.preventDefault();if(busy)return;
+  e.preventDefault();if(busy||broken)return;
   const what=$('#what').value.trim();
   if(what.length<2){$('#msg').textContent=ERR.too_short;$('#what').focus();return}
   const p={p_cat:cat,p_what:what,p_place:$('#place').value.trim(),p_wish:$('#wish').value.trim(),p_nick:$('#nick').value.trim(),p_level:+$('#lv').value};
@@ -306,7 +308,7 @@ $('#list').addEventListener('click',async e=>{
 });
 
 load();
-setInterval(()=>{if(!demo&&document.visibilityState==='visible'&&!busy)load()},60000);
+setInterval(()=>{if(!demo&&!broken&&document.visibilityState==='visible'&&!busy)load()},60000);
 }
 </script>
 </body>
